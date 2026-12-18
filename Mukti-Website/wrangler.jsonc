@@ -1,0 +1,24 @@
+{
+  "name": "mukti-website",
+  "main": "backend/worker.js",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./frontend",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mukti-quotes",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "GEMINI_MODEL": "gemini-3.1-flash-lite",
+    "AI_DAILY_LIMIT": "30",
+    "QUOTE_DAILY_LIMIT": "100"
+  }
+}
