@@ -1,100 +1,185 @@
-# Mukti Website – Deployment
+# Mukti Mandiri Lestari — Company Website
 
-Versi ini berasal dari Mukti Website Lokal v2 dan Revisi 1 yang telah disetujui. Untuk presentasi, satu URL HTTPS menampilkan website, menerima permintaan penawaran, dan menyediakan chatbot Gemini.
+A responsive, bilingual company website for PT Mukti Mandiri Lestari, showcasing its integrated electronic waste management services and making it easier for visitors to explore the company, ask questions, and submit quotation requests.
 
-## Arsitektur
+This project was developed as a company website redesign and deployment prototype, combining frontend development, serverless APIs, database integration, and an AI-powered assistant in a single application.
 
-- Frontend: HTML, CSS, JavaScript, foto dan PDF yang dilayani Cloudflare Workers Static Assets.
-- Backend: Cloudflare Worker (`backend/worker.js`) dengan API `/api/chat`, `/api/chat/status`, dan `/api/quotes`.
-- Database: Cloudflare D1 (SQLite serverless), tabel `quotes` dan `daily_usage`.
-- AI: Google Gemini Developer API, model `gemini-3.1-flash-lite`, via REST dari backend.
-- Formulir menyimpan nama, email, perusahaan opsional, jenis material, jumlah, lokasi, persetujuan, waktu, bahasa, dan status. Pengunjung memperoleh ID referensi dan pilihan menindaklanjuti melalui WhatsApp. Belum ada notifikasi email otomatis.
-- Quote hanya dapat dilihat melalui akun Cloudflare yang memiliki akses D1. Tidak ada API publik daftar quote.
+## Live Demo
 
-Paket gratis Cloudflare Workers memiliki kuota eksekusi API 100.000/hari dengan aset statis gratis. D1 Free menyediakan 5 juta baris dibaca/hari, 100.000 baris ditulis/hari, dan penyimpanan total 5 GB per akun. Gemini 3.1 Flash-Lite memiliki kuota Free Tier teks. Kuota aktif Gemini dapat berbeda menurut akun dan diperiksa di AI Studio. Aplikasi membatasi percobaan AI menjadi 30/hari UTC dan quote menjadi 100/hari UTC (dapat disesuaikan di `wrangler.jsonc`); jika Gemini kosong, gagal, atau kuota tercapai, chatbot kembali ke FAQ lokal. Gunakan Workers Free dan proyek Gemini Free Tier tanpa mengaktifkan billing jika ingin menghindari biaya layanan. URL `workers.dev` sudah termasuk hosting gratis, tanpa membeli domain.
+**[Visit the deployed website](https://mukti-website.muktimandirilestari.workers.dev)**
 
-## 1. Jalankan lokal dulu
+> The demo was deployed for review and presentation. Its availability may change after the project handover.
 
-Ekstrak ZIP, buka folder yang memuat `package.json` di VS Code, dan gunakan Node.js 22.19+ (Node.js 24 LTS disarankan).
+## Key Features
+
+- Responsive interface for desktop, tablet, and mobile devices.
+- Indonesian and English language support.
+- Company profile, services, project gallery, and partner logo gallery.
+- Smooth page transitions and interactive UI animations, with support for reduced-motion preferences.
+- Gemini-powered chatbot with a fallback FAQ when AI is unavailable.
+- Quotation request form with validation, database persistence, a unique reference number, and optional WhatsApp follow-up.
+- Configurable daily application limits for chatbot requests and quotation submissions.
+
+## Technology Stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | HTML5, CSS3, vanilla JavaScript |
+| Backend | JavaScript, Cloudflare Workers |
+| Static hosting | Cloudflare Workers Static Assets |
+| Database | Cloudflare D1 (SQLite-compatible SQL) |
+| AI integration | Google Gemini API — `gemini-3.1-flash-lite` |
+| Local development | Node.js, SQLite |
+| Deployment | Wrangler CLI |
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    U[Website visitor] --> F[HTML / CSS / JavaScript]
+    F -->|Chat and quote requests| W[Cloudflare Worker API]
+    W -->|Save quotations and usage counters| D[(Cloudflare D1)]
+    W -->|Generate chatbot responses| G[Google Gemini API]
+    W -->|FAQ fallback| K[Website knowledge base]
+    W -->|JSON response| F
+```
+
+The Worker serves static frontend assets and handles API requests. Quotation data is saved in D1, while AI requests are sent to Gemini from the backend. The API key is kept server-side.
+
+## Project Structure
+
+```text
+.
+├── frontend/
+│   ├── index.html       # Main entry point
+│   ├── style.css        # Layout, branding, responsive design
+│   ├── app.js           # UI and API interactions
+│   ├── pages.js         # Website page content
+│   ├── knowledge.js     # Chatbot knowledge base
+│   ├── archive.js       # Archive content
+│   └── assets/          # Images, logos and supporting assets
+├── backend/
+│   ├── worker.js        # Cloudflare Worker and API handlers
+│   ├── server.js        # Local Node.js server
+│   └── check.js         # Project checks
+├── migrations/          # D1 database schema and migrations
+├── .dev.vars.example    # Example environment configuration
+├── wrangler.jsonc       # Cloudflare deployment configuration
+├── package.json
+└── README.md
+```
+
+## Getting Started
+
+### 1. Prerequisites
+
+- Node.js 22.19 or newer (Node.js 24 LTS recommended).
+- Git and a terminal.
+- A Google Gemini API key if you want to enable AI-generated responses.
+- A Cloudflare account if you want to deploy the website.
+
+### 2. Run Locally
+
+Clone the repository and open its root directory. Then run:
 
 ```bash
+npm ci
 npm start
 ```
 
-Buka http://127.0.0.1:4173. Server lokal menyimpan quote ke `.local/mukti.sqlite`, membuat tabel secara otomatis, dan memakai kode backend yang sama dengan deployment. Tidak perlu memasang Wrangler untuk preview ini. Untuk mengaktifkan Gemini lokal, salin `.dev.vars.example` menjadi `.dev.vars` dan isi `GEMINI_API_KEY`. Restart server. Jika key kosong, gunakan FAQ.
+Open `http://127.0.0.1:4173` in your browser. A local SQLite database is created automatically under `.local/`.
 
-Uji otomatis:
+### 3. Enable the AI Chatbot
+
+Copy `.dev.vars.example` to `.dev.vars` in the project root and configure:
+
+```dotenv
+GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+GEMINI_MODEL=gemini-3.1-flash-lite
+AI_DAILY_LIMIT=30
+QUOTE_DAILY_LIMIT=100
+```
+
+Restart the local server after editing the file. Without an API key, the chatbot can still provide FAQ-based responses.
+
+### 4. Run Tests
 
 ```bash
 npm test
 ```
 
-## 2. Buat API key Gemini
+## Deploy to Cloudflare
 
-1. Buka https://aistudio.google.com/apikey dan masuk dengan akun Google yang digunakan untuk demo.
-2. Buat atau pilih proyek Free Tier, buat API key, lalu simpan secara pribadi. Cek kuota aktif di https://aistudio.google.com/rate-limit.
-3. Jangan memasukkan key ke file frontend, Git, WhatsApp, atau tangkapan layar presentasi. Key live dimasukkan sebagai secret Worker pada langkah 4.
+1. Install project dependencies and authenticate with Cloudflare:
 
-## 3. Siapkan Cloudflare Workers dan D1
-
-Buat akun gratis melalui https://dash.cloudflare.com, lalu buka terminal di folder proyek.
-
-```bash
-npm ci
-npx wrangler login
-npx wrangler d1 create mukti-quotes
-```
-
-Login dilakukan melalui browser. Saat Wrangler menampilkan ID database, salin UUID tersebut. Buka `wrangler.jsonc` dan ganti `database_id` bernilai `00000000-0000-0000-0000-000000000000` dengan ID yang sebenarnya. Pertahankan binding `DB` dan nama database yang dibuat. Jika CLI menawarkan penambahan binding otomatis, pilih manual agar konfigurasi hanya memiliki satu binding DB.
-
-Jalankan migrasi pada database remote yang baru dibuat:
-
-```bash
-npm run db:remote
-```
-
-Jika ditanya konfirmasi, lanjutkan. Untuk menggunakan emulator D1 di laptop, jalankan `npm run db:local` kemudian `npm run dev`; database emulasi Wrangler berbeda dari SQLite `npm start`.
-
-## 4. Deploy dan aktifkan Gemini
-
-```bash
-npm run deploy
-npx wrangler secret put GEMINI_API_KEY
-```
-
-Masukkan key dari AI Studio pada prompt secret, bukan sebagai argumen command. Deploy awal mengunggah aset dan Worker; perintah secret mengaktifkan Gemini. Jika diminta membuat subdomain workers.dev, ikuti petunjuk akun Cloudflare. Buka URL HTTPS yang dicetak oleh Wrangler (contoh format `https://mukti-website.<subdomain-akun>.workers.dev`). Jika nama Worker sudah digunakan untuk aplikasi lain, ubah `name` di konfigurasi sebelum deploy. Pada redeploy, jalankan kembali `npm run deploy`; secret telah tersimpan di Cloudflare.
-
-## 5. Skenario presentasi
-
-1. Akses URL dari laptop dan ponsel. Pastikan logo dan 20 aset mitra, navigasi, ID/EN, seluruh aset serta PDF tetap tampil.
-2. Klik Mukti Care. Ajukan pertanyaan di luar template FAQ, misalnya "Kapan Mukti berdiri dan kegiatan CSR apa yang dilakukan pada 2015–2017?" Jawaban yang berhasil berasal dari Gemini berlabel Mukti Care · Gemini. Label "Gemini siap" berarti key sudah dikonfigurasi; bukan bukti bahwa panggilan provider berhasil.
-3. Klik Request a quote. Gunakan data dummy seperti Demo Customer, demo@example.com, Demo Company, Kabel, 20 kg, Bekasi, centang persetujuan, lalu kirim. Catat referensi sukses dan cek row pada database D1.
-4. Lihat Cloudflare Dashboard > Storage & databases > D1 > mukti-quotes > Console dan jalankan query ini (hanya di akun yang berwenang):
-
-   ```sql
-   SELECT id, created_at, name, email, company, material, quantity, pickup_location, status
-   FROM quotes ORDER BY created_at DESC LIMIT 20;
-   ```
-
-   Alternatif terminal:
    ```bash
-   npx wrangler d1 execute DB --remote --command "SELECT id, created_at, company, material, quantity, status FROM quotes ORDER BY created_at DESC LIMIT 20"
+   npm ci
+   npx wrangler login
    ```
 
-5. Coba submit ulang setelah gangguan jaringan; ID yang sama mencegah duplikasi pada form yang sama. Jika kuota AI habis, chatbot tetap dapat menjawab lewat FAQ.
+2. Create a D1 database:
 
-## Pemeliharaan dan data
+   ```bash
+   npx wrangler d1 create mukti-quotes
+   ```
 
-Ini konfigurasi demo perusahaan. Quote dan alamat email disimpan pada D1, tidak dimasukkan dalam prompt Gemini. Input chatbot berupa pertanyaan umum dan pengetahuan website publik; teks percakapan dikirim ke API Gemini Free Tier. Google dapat menggunakan data layanan gratis untuk peningkatan produk. UI meminta pengunjung tidak memasukkan data pribadi/rahasia; backend juga menangani pola email/nomor telepon yang terdeteksi secara lokal. Penyaringan tersebut tidak menjamin pengenalan semua data sensitif. Gunakan data fiktif selama demo. Sebelum penggunaan operasional perusahaan, tentukan kebijakan privasi, masa penyimpanan, akses petugas, mitigasi spam lebih lanjut dan pilihan layanan AI sesuai ketentuan perusahaan.
+3. Update `wrangler.jsonc` with the returned database ID, keeping the D1 binding named `DB`.
 
-Editor UI menggunakan VS Code: `frontend/style.css` (tampilan), `frontend/app.js` (beranda, navigasi dan fitur formulir), `frontend/pages.js` (konten), `frontend/knowledge.js` (FAQ/lokasi). Untuk mengubah model, ganti variabel `GEMINI_MODEL` di `wrangler.jsonc` sesuai Free Tier yang aktif.
+4. Apply the database migrations and deploy:
 
-## Rujukan resmi
+   ```bash
+   npm run db:remote
+   npm run deploy
+   ```
 
-- https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/
-- https://developers.cloudflare.com/workers/platform/limits/
-- https://developers.cloudflare.com/d1/platform/pricing/
-- https://developers.cloudflare.com/d1/reference/migrations/
-- https://ai.google.dev/gemini-api/docs/pricing
-- https://ai.google.dev/gemini-api/docs/rate-limits
-- https://ai.google.dev/gemini-api/terms
+5. Set the Gemini API key as a Worker secret:
+
+   ```bash
+   npx wrangler secret put GEMINI_API_KEY
+   ```
+
+6. Open the URL printed by Wrangler and test the chatbot and quotation form using dummy data.
+
+The prototype is designed for free-tier services, subject to each provider's current usage limits and terms. The daily limits in the application are configurable safeguards, not provider quota guarantees.
+
+## API Overview
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| POST | `/api/chat` | Process a visitor's chatbot message |
+| GET | `/api/chat/status` | Report chatbot availability |
+| POST | `/api/quotes` | Validate and store a quotation request |
+
+Quotation requests are stored in the `quotes` table. Application usage counters are managed in the `daily_usage` table. Database records are managed through authorized Cloudflare access; there is no public quotation-listing endpoint.
+
+## Security and Privacy Considerations
+
+- Keep Gemini API keys in environment secrets; never commit real credentials to GitHub.
+- Use test data for demonstrations and avoid entering confidential information in the chatbot.
+- Quotation form records are stored in the database rather than sent to Gemini.
+- The chatbot includes basic safeguards and an FAQ fallback. Review privacy, consent, abuse protection, and data retention before a full public production launch.
+
+Before publishing this repository, exclude `.dev.vars`, `.env`, `.local/`, `.wrangler/`, `node_modules/`, database exports, and logs containing personal data. Replace any account-specific database IDs in the public configuration with placeholders.
+
+## Portfolio Highlights
+
+- Developed a custom responsive and bilingual interface around the company's branding and business services.
+- Integrated a serverless backend with a persistent SQL database.
+- Implemented an AI chatbot with graceful fallback behavior and application-level usage controls.
+- Packaged the application for local development and cloud deployment using a unified codebase.
+
+## Potential Improvements
+
+- Authenticated administration dashboard for managing quotations.
+- Automated email notifications and quotation status tracking.
+- Enhanced analytics, accessibility auditing, and production monitoring.
+- Content management tools for easier updates by the company.
+
+## Ownership and Usage
+
+PT Mukti Mandiri Lestari's branding, photographs, and partner logos belong to their respective owners. This repository is intended for project review and portfolio documentation. Publishing or reusing company assets should be subject to the relevant permissions. No open-source license is implied.
+
+---
+
+Project focus: **Web Development · Serverless Architecture · Database Integration · Generative AI**
+
